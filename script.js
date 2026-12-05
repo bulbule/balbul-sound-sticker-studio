@@ -339,13 +339,13 @@
   function render() {
     if (rafPending) return;
     rafPending = true;
-    requestAnimationFrame(() => {
+    setTimeout(() => {
       rafPending = false;
       drawSticker(ectx, state);
       finalImg.src = editor.toDataURL("image/png");
       clearTimeout(blobTimer);
       blobTimer = setTimeout(makeStickerBlob, 250);
-    });
+    }, 16);
   }
   function makeStickerBlob() {
     editor.toBlob((b) => {
