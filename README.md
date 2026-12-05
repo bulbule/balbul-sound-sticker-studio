@@ -33,7 +33,14 @@ npm start          # http://localhost:3000
 ```
 Lalu buka web dengan `?api=http://localhost:3000`, atau isi lewat "Pengaturan server" di bawah halaman.
 
-### Deploy ke Render (gratis)
+### Jalanin di laptop Windows + cloudflared (gratis, tanpa kartu)
+1. Download repo ini (Code → Download ZIP) dan ekstrak.
+2. Buka folder `server`, klik dua kali **start-windows.bat** (pertama kali dia install ffmpeg & cloudflared, terus minta dijalankan ulang).
+3. Salin alamat `https://xxxx.trycloudflare.com` yang muncul, lalu buka di HP:
+   `https://bulbule.github.io/balbul-sound-sticker-studio/?api=https://xxxx.trycloudflare.com`
+4. Laptop & jendela itu harus tetap nyala selama studio dipakai. Alamat trycloudflare berubah tiap dijalankan ulang.
+
+### Deploy ke Render (butuh kartu buat verifikasi)
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/bulbule/balbul-sound-sticker-studio)
 
 Setelah jadi, isi alamat server di `config.js` (`window.BALBUL_API_URL`).
