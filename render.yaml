@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: balbul-studio-server
+    runtime: docker
+    rootDir: server
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: ALLOWED_ORIGINS
+        value: https://bulbule.github.io
+      - key: MAX_SESSIONS
+        value: "20"

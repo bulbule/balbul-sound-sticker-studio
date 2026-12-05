@@ -2,233 +2,258 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Balbul Sound Sticker Studio — Stiker bersuara buat WA</title>
-  <meta name="description" content="Bikin stiker bersuara buat WA dalam 10 detik. Gratis, semua diproses di browser." />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>balBul Studio Sticker — Stiker WhatsApp Bersuara</title>
+  <meta name="description" content="Bikin stiker WhatsApp bersuara dari video, GIF, atau gambar. Tautkan WhatsApp pakai QR atau kode, stiker langsung masuk ke chat kamu." />
+  <meta name="theme-color" content="#0b1120" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
-  <div class="bg-glow" aria-hidden="true"></div>
-
-  <!-- NAV -->
-  <header class="nav">
-    <a class="brand" href="#top">
-      <canvas class="brand-bot" width="32" height="32" data-balbul="2" aria-hidden="true"></canvas>
-      <span>Balbul <b>Studio</b></span>
+  <!-- HEADER -->
+  <header class="topbar">
+    <a class="brand" href="./">
+      <canvas id="logoBot" width="32" height="32" aria-hidden="true"></canvas>
+      <span class="brand-name">balBul</span>
+      <span class="badge-studio">Studio Sticker</span>
     </a>
-    <a class="nav-cta" href="#studio">Mulai</a>
+    <span class="conn-chip" id="connChip"><i></i><span>Offline</span></span>
   </header>
 
-  <main id="top">
-    <!-- 1. HERO -->
-    <section class="hero">
-      <div class="hero-text">
-        <span class="pill">🔊 Gratis · Tanpa daftar · 100% di browser</span>
-        <h1>Balbul <span class="grad">Sound Sticker</span> Studio</h1>
-        <p class="subtitle">Bikin stiker bersuara buat WA dalam 10 detik</p>
-        <a href="#studio" class="btn btn-primary btn-xl">Bikin Stiker Sekarang <span aria-hidden="true">→</span></a>
-        <ul class="hero-steps">
-          <li><b>1</b> Upload foto</li>
-          <li><b>2</b> Pilih suara</li>
-          <li><b>3</b> Kirim ke WA</li>
-        </ul>
+  <main class="wrap">
+    <!-- JUDUL -->
+    <section class="page-head">
+      <div class="title-row">
+        <h1>Studio Stiker Bersuara</h1>
+        <span class="status-line" id="statusLine"><i class="dot"></i><span>WhatsApp belum tertaut</span></span>
       </div>
-      <div class="hero-visual">
-        <div class="hero-sticker" id="heroSticker" role="button" tabindex="0" aria-label="Tap buat dengerin Balbul">
-          <canvas id="heroCanvas" width="512" height="512"></canvas>
-          <span class="tap-hint">tap aku! 👆</span>
-        </div>
+      <p class="lead">Buat stiker WhatsApp bersuara langsung di web, pratinjau seketika, dan kirim otomatis ke <b>Pesan ke Diri Sendiri</b> di WhatsApp kamu.</p>
+    </section>
+
+    <!-- KARTU WHATSAPP -->
+    <section class="card card-wa" id="waCard">
+      <div class="wa-icon"><svg viewBox="0 0 24 24"><use href="#i-wa" /></svg></div>
+      <div class="wa-body" id="waBody">
+        <p class="wa-title">Menghubungkan ke server…</p>
       </div>
     </section>
 
-    <!-- STUDIO -->
-    <section id="studio" class="studio">
-      <div class="section-head">
-        <h2>Studio Stiker</h2>
-        <p>Ikutin 4 langkah, beres.</p>
+    <!-- PERINGATAN -->
+    <section class="card card-warn">
+      <div class="warn-icon"><svg viewBox="0 0 24 24"><use href="#i-alert" /></svg></div>
+      <div>
+        <p class="warn-title"><b>Pakai nomor WhatsApp cadangan.</b> Studio ini nyambung lewat fitur Perangkat Tertaut dengan jalur tidak resmi.</p>
+        <p class="warn-text">Ada risiko nomor dibatasi atau diblokir WhatsApp. Stiker bersuara juga baru bisa diputar di WhatsApp versi terbaru (masih bertahap).</p>
+      </div>
+    </section>
+
+    <!-- FORM STUDIO -->
+    <section class="card card-form">
+      <!-- 1. MEDIA -->
+      <div class="step-head">
+        <h2>1. Media Visual <span class="soft">(Video / GIF / Gambar)</span></h2>
+        <span class="limit">Maks <b id="limSec">15</b> dtk / <b id="limMb">15</b> MB</span>
+      </div>
+      <label class="drop" id="mediaDrop" for="mediaInput">
+        <input type="file" id="mediaInput" accept="video/mp4,video/quicktime,video/webm,image/gif,image/jpeg,image/png,image/webp" hidden />
+        <div class="drop-empty" id="mediaEmpty">
+          <div class="drop-ico"><svg viewBox="0 0 24 24"><use href="#i-upload" /></svg></div>
+          <p class="drop-title">Tap untuk pilih video, GIF, atau gambar</p>
+          <p class="drop-sub">atau drag &amp; drop ke sini · MP4, MOV, WebM, GIF, JPG, PNG, WebP</p>
+        </div>
+        <div class="drop-file" id="mediaFile" hidden>
+          <div class="file-thumb" id="mediaThumb"></div>
+          <div class="file-meta">
+            <p class="file-name" id="mediaName">-</p>
+            <p class="file-sub" id="mediaSub">-</p>
+          </div>
+          <button type="button" class="btn-x" id="mediaClear" aria-label="Hapus media">✕</button>
+        </div>
+      </label>
+      <div class="trim" id="trimBox" hidden>
+        <div class="trim-top"><span>Potong video (ambil 15 detik)</span><b id="trimLabel">0.0 – 15.0 dtk</b></div>
+        <input type="range" id="trimStart" min="0" max="0" step="0.1" value="0" />
       </div>
 
-      <div class="studio-grid">
-        <div class="studio-col">
-          <!-- 2. UPLOAD -->
-          <div class="card" id="cardUpload">
-            <div class="card-title"><span class="num">1</span> Upload Foto</div>
-            <label class="dropzone" id="dropzone" for="fileInput">
-              <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden />
-              <div class="dz-empty" id="dzEmpty">
-                <div class="dz-icon">🖼️</div>
-                <p><b>Tap untuk pilih foto</b><br /><span class="muted">atau drag &amp; drop ke sini</span></p>
-                <span class="muted small">JPG · PNG · WebP</span>
-              </div>
-              <img id="uploadPreview" class="dz-preview" alt="Preview foto" hidden />
-            </label>
-            <div class="row gap">
-              <button class="btn btn-ghost btn-sm" id="btnSamplePhoto" type="button">🤖 Pakai foto Balbul</button>
-              <button class="btn btn-ghost btn-sm" id="btnChangePhoto" type="button" hidden>🔄 Ganti foto</button>
-            </div>
-          </div>
-
-          <!-- 3. SUARA -->
-          <div class="card" id="cardSound">
-            <div class="card-title"><span class="num">2</span> Pilih Suara</div>
-            <div class="tabs" role="tablist">
-              <button class="tab active" data-tab="builtin" role="tab">🤖 Bawaan</button>
-              <button class="tab" data-tab="record" role="tab">🎙️ Rekam</button>
-              <button class="tab" data-tab="upload" role="tab">📁 Upload</button>
-              <button class="tab" data-tab="tts" role="tab">⌨️ Teks</button>
-            </div>
-
-            <div class="tab-panel active" data-panel="builtin">
-              <p class="muted small">Suara bawaan Balbul — tap buat pilih &amp; dengerin.</p>
-              <div class="chips" id="builtinChips"></div>
-            </div>
-
-            <div class="tab-panel" data-panel="record">
-              <div class="recorder">
-                <button class="rec-btn" id="btnRecord" type="button" aria-label="Mulai rekam">
-                  <span class="rec-dot"></span>
-                </button>
-                <div>
-                  <div class="rec-time" id="recTime">00:00 / 00:10</div>
-                  <div class="muted small" id="recStatus">Tap tombol merah buat rekam (maks 10 detik)</div>
-                </div>
-              </div>
-              <canvas id="recWave" class="wave" width="600" height="60"></canvas>
-            </div>
-
-            <div class="tab-panel" data-panel="upload">
-              <label class="btn btn-ghost btn-block" for="audioInput">📁 Pilih file MP3 / WAV</label>
-              <input type="file" id="audioInput" accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/*" hidden />
-              <p class="muted small" id="audioName">Belum ada file. Disarankan maks 10 detik.</p>
-            </div>
-
-            <div class="tab-panel" data-panel="tts">
-              <textarea id="ttsText" rows="2" maxlength="120" placeholder="Ketik kalimat, misal: Selamat pagi gaes!"></textarea>
-              <div class="row gap wrap">
-                <label class="mini-label">Gaya
-                  <select id="ttsStyle">
-                    <option value="robot">Robot Balbul</option>
-                    <option value="normal">Normal</option>
-                    <option value="chipmunk">Cempreng</option>
-                    <option value="deep">Berat</option>
-                  </select>
-                </label>
-                <button class="btn btn-primary btn-sm" id="btnTts" type="button">🔊 Pakai &amp; Dengerin</button>
-              </div>
-              <p class="muted small">Pakai suara bawaan HP kamu (Web Speech API).</p>
-            </div>
-
-            <div class="sound-now" id="soundNow">
-              <span class="sn-icon">🔈</span>
-              <span id="soundLabel">Suara: <b>Halo!</b> (bawaan)</span>
-              <button class="btn btn-icon" id="btnPlaySound" type="button" aria-label="Putar suara">▶</button>
-            </div>
+      <!-- 2. AUDIO -->
+      <div class="step-head">
+        <h2>2. Audio Tambahan <span class="soft">(Opsional · untuk Gambar &amp; GIF)</span></h2>
+        <span class="limit">Maks 15 dtk</span>
+      </div>
+      <div class="audio-box" id="audioBox">
+        <div class="audio-row">
+          <span class="audio-ico"><svg viewBox="0 0 24 24"><use href="#i-sound" /></svg></span>
+          <div>
+            <p class="audio-title" id="audioTitle">Klik untuk menambahkan file audio</p>
+            <p class="audio-sub" id="audioSub">Format didukung: MP3, OGG, WAV, M4A, AAC, WebM</p>
           </div>
         </div>
+        <div class="audio-actions">
+          <label class="btn btn-outline" for="audioInput">Pilih Audio</label>
+          <input type="file" id="audioInput" accept="audio/*,.mp3,.ogg,.wav,.m4a,.aac,.webm,.opus" hidden />
+          <button type="button" class="btn btn-outline" id="recBtn"><span class="rec-dot"></span><span id="recLabel">Rekam</span></button>
+          <button type="button" class="btn btn-ghost" id="audioClear" hidden>Hapus</button>
+        </div>
+        <audio id="audioPlayer" controls hidden></audio>
+      </div>
 
-        <div class="studio-col">
-          <!-- 4. EDITOR -->
-          <div class="card" id="cardEditor">
-            <div class="card-title"><span class="num">3</span> Edit Stiker</div>
-            <div class="editor-wrap">
-              <canvas id="editorCanvas" width="512" height="512" class="checker"></canvas>
-              <span class="muted small center">Geser foto buat atur posisi</span>
-            </div>
-            <div class="controls">
-              <div class="seg" role="group" aria-label="Bentuk">
-                <button class="seg-btn active" data-shape="circle" type="button">⚪ Bulat</button>
-                <button class="seg-btn" data-shape="square" type="button">⬜ Kotak</button>
-              </div>
-              <label class="mini-label">Zoom
-                <input type="range" id="zoom" min="1" max="3" step="0.01" value="1" />
-              </label>
-              <label class="mini-label">Teks di stiker
-                <input type="text" id="stickerText" maxlength="30" placeholder="Misal: GAS!" />
-              </label>
-              <div class="row gap wrap">
-                <label class="mini-label inline">Posisi
-                  <select id="textPos">
-                    <option value="top">Atas</option>
-                    <option value="bottom">Bawah</option>
-                  </select>
-                </label>
-                <label class="mini-label inline">Warna
-                  <input type="color" id="textColor" value="#ffffff" />
-                </label>
-                <label class="switch">
-                  <input type="checkbox" id="borderToggle" checked />
-                  <span class="slider"></span>
-                  <span>Border putih</span>
-                </label>
-              </div>
-            </div>
+      <!-- 3. BENTUK -->
+      <div class="step-head"><h2>3. Mode Bentuk &amp; Potongan Stiker</h2></div>
+      <div class="shapes" id="shapes">
+        <button type="button" class="shape active" data-shape="full">
+          <span class="shape-top"><svg viewBox="0 0 24 24"><use href="#i-full" /></svg> Full</span>
+          <span class="shape-sub">Utuh tanpa terpotong</span>
+        </button>
+        <button type="button" class="shape" data-shape="crop">
+          <span class="shape-top"><svg viewBox="0 0 24 24"><use href="#i-square" /></svg> Crop</span>
+          <span class="shape-sub">Penuh 1:1 persegi</span>
+        </button>
+        <button type="button" class="shape" data-shape="circle">
+          <span class="shape-top"><svg viewBox="0 0 24 24"><use href="#i-circle" /></svg> Circle</span>
+          <span class="shape-sub">Bingkai bulat</span>
+        </button>
+        <button type="button" class="shape" data-shape="rounded">
+          <span class="shape-top"><svg viewBox="0 0 24 24"><use href="#i-rounded" /></svg> Rounded</span>
+          <span class="shape-sub">Sudut membulat</span>
+        </button>
+        <button type="button" class="shape" data-shape="love">
+          <span class="shape-top"><svg viewBox="0 0 24 24"><use href="#i-heart" /></svg> Love</span>
+          <span class="shape-sub">Bingkai hati</span>
+        </button>
+        <button type="button" class="shape" data-shape="star">
+          <span class="shape-top"><svg viewBox="0 0 24 24"><use href="#i-star" /></svg> Star</span>
+          <span class="shape-sub">Bingkai bintang</span>
+        </button>
+      </div>
+
+      <div class="toggle-card" id="borderRow" hidden>
+        <div>
+          <p class="t-title">Border Putih</p>
+          <p class="t-sub">Garis putih di pinggir bentuk, kayak stiker WA</p>
+        </div>
+        <label class="switch"><input type="checkbox" id="borderToggle" checked /><span></span></label>
+      </div>
+
+      <div class="toggle-card">
+        <div>
+          <p class="t-title">Hapus Suara (Stiker Tanpa Audio)</p>
+          <p class="t-sub">Aktifkan jika ingin membuat stiker tanpa suara dari video</p>
+        </div>
+        <label class="switch"><input type="checkbox" id="muteToggle" /><span></span></label>
+      </div>
+
+      <div class="exif-card">
+        <p class="t-title">Kustomisasi Nama Pack &amp; Author</p>
+        <label class="field">Nama Pack Stiker
+          <input type="text" id="packName" maxlength="60" placeholder="balBul Sticker" />
+        </label>
+        <label class="field">Nama Author
+          <input type="text" id="authorName" maxlength="60" placeholder="by balBul" />
+        </label>
+        <p class="t-sub">Nama ini muncul pas stikernya di-tap di WhatsApp.</p>
+      </div>
+
+      <button type="button" class="btn-send" id="sendBtn" disabled>
+        <svg viewBox="0 0 24 24"><use href="#i-send" /></svg>
+        <span id="sendLabel">Tautkan WhatsApp dulu</span>
+      </button>
+      <div class="progress" id="progress" hidden><i></i></div>
+    </section>
+
+    <!-- PRATINJAU -->
+    <section class="card card-preview">
+      <div class="pv-head">
+        <div class="pv-ico"><svg viewBox="0 0 24 24"><use href="#i-eye" /></svg></div>
+        <div class="pv-title">
+          <h2>Pratinjau Stiker WhatsApp</h2>
+          <p>Tampilan langsung sebelum dikirim</p>
+        </div>
+        <span class="pill" id="soundPill">Tanpa Suara</span>
+      </div>
+      <div class="pv-stage">
+        <span class="chip-chat"><svg viewBox="0 0 24 24"><use href="#i-wa" /></svg> Pratinjau Chat · 512×512 WebP</span>
+        <div class="pv-box" id="pvBox">
+          <div class="pv-empty" id="pvEmpty">
+            <svg viewBox="0 0 24 24"><use href="#i-image" /></svg>
+            <p class="pv-e-title">Belum ada media dipilih</p>
+            <p class="pv-e-sub">Unggah video, GIF, atau gambar untuk melihat pratinjau</p>
           </div>
-
-          <!-- 5. PREVIEW + 6. DOWNLOAD -->
-          <div class="card card-glow" id="cardPreview">
-            <div class="card-title"><span class="num">4</span> Preview &amp; Kirim</div>
-            <div class="preview-stage">
-              <div class="chat-bubble">
-                <img id="finalPreview" class="final-sticker" alt="Stiker kamu — tap buat dengerin" />
-                <span class="tap-hint">tap stikernya 👆</span>
-              </div>
-            </div>
-            <div class="actions">
-              <button class="btn btn-primary btn-lg btn-block" id="btnDlSticker" type="button">⬇️ Download Stiker (WebP)</button>
-              <button class="btn btn-ghost btn-lg btn-block" id="btnDlAudio" type="button">🎵 Download Suara (MP3)</button>
-              <button class="btn btn-wa btn-lg btn-block" id="btnWa" type="button">
-                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.4.1-.6l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4C2.7 15.6 2.2 13.8 2.2 12 2.2 6.6 6.6 2.2 12 2.2c2.6 0 5.1 1 6.9 2.9 1.8 1.8 2.9 4.3 2.9 6.9 0 5.4-4.4 9.8-9.8 9.8zM20.5 3.5C18.2 1.2 15.2 0 12 0 5.4 0 0 5.4 0 12c0 2.1.6 4.2 1.6 6L0 24l6.2-1.6c1.8 1 3.8 1.5 5.8 1.5 6.6 0 12-5.4 12-12 0-3.2-1.2-6.2-3.5-8.4z"/></svg>
-                Kirim ke WA
-              </button>
-              <p class="muted small" id="dlNote"></p>
-            </div>
+          <div class="pv-sticker" id="pvSticker" hidden>
+            <div class="pv-media" id="pvMedia"></div>
+            <img class="pv-border" id="pvBorder" alt="" hidden />
+            <span class="pv-sound" id="pvSoundIcon" hidden><svg viewBox="0 0 24 24"><use href="#i-sound" /></svg></span>
           </div>
         </div>
+        <p class="pv-foot"><span id="pvPack">balBul Sticker</span> • <span id="pvAuthor">by balBul</span></p>
+        <p class="pv-hint" id="pvHint" hidden>Tap stikernya buat dengerin 🔊</p>
       </div>
     </section>
 
-    <!-- 7. GALERI -->
-    <section class="gallery-section" id="galeri">
-      <div class="section-head">
-        <h2>Galeri Stiker Balbul</h2>
-        <p>Tap stiker buat dengerin suaranya 🔊</p>
+    <!-- RIWAYAT -->
+    <section class="card card-history">
+      <div class="hist-head">
+        <h2><svg viewBox="0 0 24 24"><use href="#i-history" /></svg> Riwayat Stiker Kamu</h2>
+        <span class="soft" id="histCount">0 terbaru</span>
       </div>
-      <div class="gallery" id="gallery"></div>
+      <ul class="hist-list" id="histList"><li class="hist-empty">Belum ada stiker. Yuk bikin yang pertama!</li></ul>
     </section>
 
-    <section class="faq">
-      <details>
-        <summary>Kok stiker WA-nya nggak bunyi pas dikirim?</summary>
-        <p>WhatsApp belum dukung stiker bersuara. Jadi caranya: kirim stikernya + file suaranya barengan (tombol "Kirim ke WA" udah otomatis kirim dua-duanya kalau HP kamu dukung). Penerima tinggal putar suaranya.</p>
-      </details>
-      <details>
-        <summary>Foto aku di-upload ke server?</summary>
-        <p>Nggak. Semua proses (crop, rekam, convert) jalan di HP/laptop kamu sendiri. Nggak ada yang dikirim ke server.</p>
-      </details>
-      <details>
-        <summary>Suara dari teks / bawaan bisa di-download MP3?</summary>
-        <p>Suara teks &amp; bawaan dibikin langsung oleh mesin suara HP kamu, jadi cuma bisa diputar di web. Buat dapet file MP3, pakai tab <b>Rekam</b> atau <b>Upload</b>.</p>
-      </details>
+    <!-- INFO -->
+    <section class="card card-info">
+      <div class="info-ico"><svg viewBox="0 0 24 24"><use href="#i-wa" /></svg></div>
+      <div>
+        <p class="info-title">Stikernya masuk ke mana?</p>
+        <p class="info-text">Buka WhatsApp → chat <b>Pesan ke Diri Sendiri (Anda)</b>. Tap stikernya, lalu tap ikon 🔊 buat dengerin suaranya. Dari situ kamu bisa simpan ke favorit atau teruskan ke teman. Sesi studio ini senyap: cuma ngirim stiker ke chat kamu sendiri, nggak bales pesan apa pun.</p>
+      </div>
     </section>
+
+    <p class="foot">Dibuat dengan 💙 oleh balBul · <a href="#" id="serverLink">Pengaturan server</a></p>
   </main>
 
-  <footer class="footer">
-    <p>Dibuat dengan 💙 oleh <b>Balbul</b> · Semua diproses di browser kamu</p>
-  </footer>
-
-  <!-- 8. MASKOT -->
-  <button class="mascot" id="mascot" type="button" aria-label="Balbul maskot">
-    <span class="mascot-bubble" id="mascotBubble">Halo! Aku Balbul 👋</span>
+  <!-- MASKOT -->
+  <button class="mascot" id="mascot" type="button" aria-label="Maskot balBul">
+    <span class="mascot-bubble" id="mascotBubble">Halo! Aku balBul 👋</span>
     <canvas id="mascotCanvas" width="96" height="96"></canvas>
   </button>
-
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="lame.min.js" defer></script>
-  <script src="script.js?v=2" defer></script>
+  <!-- MODAL SERVER -->
+  <dialog id="serverDialog">
+    <form method="dialog" class="dlg">
+      <h3>Alamat Server API</h3>
+      <p class="t-sub">Isi alamat server balBul (contoh: https://balbul-studio.onrender.com).</p>
+      <input type="url" id="serverInput" placeholder="https://..." />
+      <div class="dlg-actions">
+        <button value="cancel" class="btn btn-ghost">Batal</button>
+        <button value="save" class="btn btn-primary">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- IKON -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-wa" viewBox="0 0 24 24"><path fill="currentColor" d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.8 9.8 0 0 1 2.2 12C2.2 6.6 6.6 2.2 12 2.2c2.6 0 5.1 1 6.9 2.9a9.7 9.7 0 0 1 2.9 6.9c0 5.4-4.4 9.8-9.8 9.8zM20.5 3.5A11.9 11.9 0 0 0 12 0C5.4 0 0 5.4 0 12c0 2.1.6 4.2 1.6 6L0 24l6.2-1.6c1.8 1 3.8 1.5 5.8 1.5 6.6 0 12-5.4 12-12 0-3.2-1.2-6.2-3.5-8.4z"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M11 5 6 9H2v6h4l5 4V5zm4.5 3.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+    <symbol id="i-square" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-rounded" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m22 2-7 20-4-9-9-4 20-7z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="2" d="m21 15-5-5L5 21"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 3"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v1M14 20h1M18 18h3v3"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M7 14a4 4 0 1 1 3.9-5H22v3h-2v3h-3v-3h-6.1A4 4 0 0 1 7 14z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  </svg>
+
+  <script src="config.js?v=3"></script>
+  <script src="script.js?v=3"></script>
 </body>
 </html>

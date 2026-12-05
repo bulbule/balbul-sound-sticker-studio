@@ -1,707 +1,605 @@
-/* =========================================================
-   Balbul Sound Sticker Studio — 100% client-side
-   Canvas API (stiker) · MediaRecorder (rekam) · Web Speech (TTS)
-   lamejs (convert MP3 di browser)
-   ========================================================= */
+/* balBul Studio Sticker — frontend */
 (() => {
   "use strict";
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
+  const MAX_SEC = 15;
+  const MAX_MB = 15;
 
-  const $ = (s, el = document) => el.querySelector(s);
-  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-  const S = 512; // ukuran stiker WA
-
-  /* ---------------- KARAKTER BALBUL (pixel art 16x16) ---------------- */
-  const BALBUL_MAP = [
-    ".......CC.......",
-    ".......WW.......",
-    "....WWWWWWWW....",
-    "...WWWWWWWWWw...",
-    "..WWNNNNNNNNWw..",
-    "..WNNNNNNNNNNw..",
-    "..WNNNNNNNNNNw..",
-    "..WNNNNNNNNNNw..",
-    "..WNNNNNNNNNNw..",
-    "..WNNNNNNNNNNw..",
-    "...WWWWWWWWWw...",
-    ".....BBBBBB.....",
-    "..bBBBCBBCBBBb..",
-    "..b.BBBBBBBB.b..",
-    "....BB....BB....",
-    "....bb....bb....",
-  ];
-  const COLORS = { W: "#f8fafc", w: "#cbd5e1", N: "#0b1226", C: "#22d3ee", B: "#3b82f6", b: "#1d4ed8" };
-  const EYES = {
-    normal: [[6, 5], [6, 6], [7, 5], [7, 6], [6, 9], [6, 10], [7, 9], [7, 10]],
-    happy: [[6, 5], [6, 6], [7, 4], [7, 7], [6, 9], [6, 10], [7, 8], [7, 11]],
-    wide: [[5, 5], [5, 6], [6, 5], [6, 6], [7, 5], [7, 6], [5, 9], [5, 10], [6, 9], [6, 10], [7, 9], [7, 10]],
-    blink: [[7, 5], [7, 6], [7, 9], [7, 10]],
-    sad: [[7, 5], [7, 6], [6, 4], [7, 9], [7, 10], [6, 11]],
-  };
-  const MOUTH = {
-    smile: [[9, 6], [9, 7], [9, 8], [9, 9]],
-    open: [[9, 5], [9, 6], [9, 7], [9, 8], [9, 9], [9, 10]],
-    o: [[9, 7], [9, 8]],
-    flat: [[9, 7], [9, 8]],
-  };
-
-  function drawBalbul(ctx, x, y, cell, mood = "normal", mouth = "smile") {
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    BALBUL_MAP.forEach((row, r) => {
-      [...row].forEach((ch, c) => {
-        if (ch === ".") return;
-        ctx.fillStyle = COLORS[ch];
-        ctx.fillRect(Math.round(x + c * cell), Math.round(y + r * cell), Math.ceil(cell), Math.ceil(cell));
-      });
-    });
-    // mata & mulut glowing
-    ctx.shadowColor = "#22d3ee";
-    ctx.shadowBlur = cell * 1.2;
-    ctx.fillStyle = "#22d3ee";
-    [...(EYES[mood] || EYES.normal), ...(MOUTH[mouth] || MOUTH.smile)].forEach(([r, c]) =>
-      ctx.fillRect(Math.round(x + c * cell), Math.round(y + r * cell), Math.ceil(cell), Math.ceil(cell))
-    );
-    ctx.restore();
-  }
-
-  /* ---------------- UTIL ---------------- */
-  let toastTimer;
-  function toast(msg, ms = 2400) {
+  /* ---------------- util ---------------- */
+  let toastT;
+  function toast(msg, ms = 2600) {
     const t = $("#toast");
     t.textContent = msg;
     t.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("show"), ms);
+    clearTimeout(toastT);
+    toastT = setTimeout(() => t.classList.remove("show"), ms);
   }
-  function wiggle(el) {
-    el.classList.remove("wiggle");
-    void el.offsetWidth;
-    el.classList.add("wiggle");
-  }
-  function downloadBlob(blob, name) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  }
-  function loadImage(src) {
-    return new Promise((res, rej) => {
-      const img = new Image();
-      img.onload = () => res(img);
-      img.onerror = rej;
-      img.src = src;
-    });
-  }
-  function shapePath(ctx, shape, inset) {
-    ctx.beginPath();
-    if (shape === "circle") {
-      ctx.arc(S / 2, S / 2, S / 2 - inset, 0, Math.PI * 2);
-    } else {
-      const w = S - inset * 2, r = 56;
-      if (ctx.roundRect) ctx.roundRect(inset, inset, w, w, r);
-      else {
-        const x = inset, y = inset;
-        ctx.moveTo(x + r, y);
-        ctx.arcTo(x + w, y, x + w, y + w, r);
-        ctx.arcTo(x + w, y + w, x, y + w, r);
-        ctx.arcTo(x, y + w, x, y, r);
-        ctx.arcTo(x, y, x + w, y, r);
-        ctx.closePath();
-      }
-    }
-  }
-  function drawStickerText(ctx, text, pos, color) {
-    if (!text) return;
-    let size = 78;
-    ctx.font = `800 ${size}px Poppins, Inter, sans-serif`;
-    while (ctx.measureText(text).width > S - 70 && size > 26) {
-      size -= 2;
-      ctx.font = `800 ${size}px Poppins, Inter, sans-serif`;
-    }
-    const y = pos === "bottom" ? S - 58 : 82;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = Math.max(8, size * 0.24);
-    ctx.strokeStyle = "#0f172a";
-    ctx.strokeText(text, S / 2, y);
-    ctx.fillStyle = color;
-    ctx.fillText(text, S / 2, y);
-  }
-
-  /* ---------------- SUARA ---------------- */
-  const BUILTIN = [
-    { id: "halo", label: "Halo!", say: "Halo!", mood: "happy", mouth: "open", bg: ["#22d3ee", "#3b82f6"] },
-    { id: "wkwk", label: "Wkwkwk", say: "wak wak wak wak wak", mood: "happy", mouth: "open", bg: ["#facc15", "#f97316"] },
-    { id: "gas", label: "Gas!", say: "Gaaas!", mood: "wide", mouth: "open", bg: ["#f43f5e", "#f97316"] },
-    { id: "astag", label: "Astaghfirullah", say: "Astaghfirullah", mood: "sad", mouth: "o", bg: ["#10b981", "#0ea5e9"] },
-  ];
-  const STYLES = {
-    robot: { pitch: 1.6, rate: 1.05 },
-    normal: { pitch: 1, rate: 1 },
-    chipmunk: { pitch: 2, rate: 1.35 },
-    deep: { pitch: 0.2, rate: 0.85 },
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtSize = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* penuh / diblok */ } },
   };
+  function wiggle(el) { el.classList.remove("wiggle"); void el.offsetWidth; el.classList.add("wiggle"); }
 
-  let audioCtx;
-  function getAC() {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    return audioCtx;
+  /* ---------------- server & sesi ---------------- */
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("api")) store.set("balbul_api", qs.get("api").replace(/\/+$/, ""));
+  let API = (store.get("balbul_api", "") || window.BALBUL_API_URL || "").replace(/\/+$/, "");
+
+  let SID = store.get("balbul_sid", "");
+  if (!/^[A-Za-z0-9_-]{24,64}$/.test(SID)) {
+    const a = new Uint8Array(24);
+    crypto.getRandomValues(a);
+    SID = btoa(String.fromCharCode(...a)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    store.set("balbul_sid", SID);
   }
-  function robotBeep() {
+
+  async function api(path, opts = {}, timeout = 20000) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeout);
     try {
-      const ac = getAC();
-      const t = ac.currentTime;
-      [880, 1320, 990].forEach((f, i) => {
-        const o = ac.createOscillator(), g = ac.createGain();
-        o.type = "square";
-        o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, t + i * 0.07);
-        g.gain.exponentialRampToValueAtTime(0.08, t + i * 0.07 + 0.01);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.07 + 0.065);
-        o.connect(g).connect(ac.destination);
-        o.start(t + i * 0.07);
-        o.stop(t + i * 0.07 + 0.07);
-      });
-    } catch (e) { /* abaikan */ }
-  }
-
-  let voices = [];
-  function loadVoices() { voices = window.speechSynthesis ? speechSynthesis.getVoices() : []; }
-  if (window.speechSynthesis) {
-    loadVoices();
-    speechSynthesis.onvoiceschanged = loadVoices;
-  }
-  function speak(text, style = "robot") {
-    if (!window.speechSynthesis) {
-      toast("Browser ini belum dukung suara teks 😢");
-      return;
-    }
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "id-ID";
-    const v = voices.find((v) => /id[-_]ID/i.test(v.lang)) || voices.find((v) => /^id/i.test(v.lang)) || voices.find((v) => /ms|en/i.test(v.lang));
-    if (v) u.voice = v;
-    const st = STYLES[style] || STYLES.robot;
-    u.pitch = st.pitch;
-    u.rate = st.rate;
-    speechSynthesis.speak(u);
-  }
-
-  let currentAudio = null;
-  function stopAll() {
-    if (currentAudio) { currentAudio.pause(); currentAudio = null; }
-    if (window.speechSynthesis) speechSynthesis.cancel();
-  }
-
-  // state suara yang dipilih
-  let sound = { kind: "builtin", id: "halo" };
-  let soundUrl = null;
-  let mp3Cache = null; // {key, blob}
-
-  function playBuiltin(id) {
-    const b = BUILTIN.find((x) => x.id === id) || BUILTIN[0];
-    stopAll();
-    robotBeep();
-    speak(b.say, "robot");
-  }
-  function playSound() {
-    stopAll();
-    if (sound.blob) {
-      currentAudio = new Audio(soundUrl);
-      currentAudio.play().catch(() => toast("Gagal putar suara"));
-    } else if (sound.kind === "tts") {
-      if (sound.style === "robot") robotBeep();
-      speak(sound.text, sound.style);
-    } else {
-      playBuiltin(sound.id);
+      const res = await fetch(`${API}${path}`, { ...opts, signal: ctl.signal });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw Object.assign(new Error(data.error || `Server error ${res.status}`), { status: res.status });
+      return data;
+    } finally {
+      clearTimeout(t);
     }
   }
-  function setSound(s) {
-    sound = s;
-    if (soundUrl) URL.revokeObjectURL(soundUrl);
-    soundUrl = s.blob ? URL.createObjectURL(s.blob) : null;
-    mp3Cache = null;
-    const lbl = $("#soundLabel");
-    if (s.kind === "builtin") lbl.innerHTML = `Suara: <b>${BUILTIN.find((b) => b.id === s.id).label}</b> (bawaan)`;
-    else if (s.kind === "tts") lbl.innerHTML = `Suara teks: <b>${escapeHtml(s.text)}</b>`;
-    else if (s.kind === "record") lbl.innerHTML = `Suara: <b>Rekaman kamu</b> 🎙️`;
-    else lbl.innerHTML = `File: <b>${escapeHtml(s.name)}</b>`;
-    $("#btnDlAudio").disabled = !s.blob;
-    $("#dlNote").textContent = s.blob ? "" : "Suara bawaan & teks cuma bisa diputar di web. Buat file MP3, pakai Rekam atau Upload.";
-    if (s.blob) prepareMp3(); // siapin di background biar tombol share cepat
-  }
-  function escapeHtml(t) { return String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
-  /* ---------------- KONVERSI MP3 ---------------- */
-  function decodeAudio(buf) {
-    const ac = getAC();
-    return new Promise((res, rej) => {
-      const p = ac.decodeAudioData(buf, res, rej);
-      if (p && p.then) p.then(res, rej);
-    });
-  }
-  function floatTo16(f32) {
-    const out = new Int16Array(f32.length);
-    for (let i = 0; i < f32.length; i++) {
-      const s = Math.max(-1, Math.min(1, f32[i]));
-      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-    }
-    return out;
-  }
-  function monoData(ab) {
-    if (ab.numberOfChannels === 1) return ab.getChannelData(0);
-    const a = ab.getChannelData(0), b = ab.getChannelData(1), m = new Float32Array(a.length);
-    for (let i = 0; i < a.length; i++) m[i] = (a[i] + b[i]) / 2;
-    return m;
-  }
-  function encodeWav(samples, sr) {
-    const buf = new ArrayBuffer(44 + samples.length * 2), v = new DataView(buf);
-    const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-    w(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); w(8, "WAVE"); w(12, "fmt ");
-    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-    w(36, "data"); v.setUint32(40, samples.length * 2, true);
-    samples.forEach((s, i) => v.setInt16(44 + i * 2, s, true));
-    return new Blob([buf], { type: "audio/wav" });
-  }
-  async function toMp3(blob) {
-    // file MP3 asli? langsung pakai
-    if (/mpeg|mp3/.test(blob.type) || /\.mp3$/i.test(blob.name || "")) return { blob, ext: "mp3" };
-    const ab = await decodeAudio(await blob.arrayBuffer());
-    const sr = ab.sampleRate;
-    const pcm = floatTo16(monoData(ab));
-    if (!window.lamejs) return { blob: encodeWav(pcm, sr), ext: "wav" };
-    const enc = new lamejs.Mp3Encoder(1, sr, 128);
-    const parts = [];
-    for (let i = 0; i < pcm.length; i += 1152) {
-      const d = enc.encodeBuffer(pcm.subarray(i, i + 1152));
-      if (d.length) parts.push(new Uint8Array(d));
-    }
-    const end = enc.flush();
-    if (end.length) parts.push(new Uint8Array(end));
-    return { blob: new Blob(parts, { type: "audio/mpeg" }), ext: "mp3" };
-  }
-  async function prepareMp3() {
-    const key = sound;
+  /* ---------------- kartu WhatsApp ---------------- */
+  const wa = { status: "boot", online: false, linkTab: store.get("balbul_tab", "qr"), phone: store.get("balbul_phone", ""), busy: false, lastKey: "" };
+  let pollT;
+
+  function schedulePoll(ms) { clearTimeout(pollT); pollT = setTimeout(poll, ms); }
+
+  async function poll() {
+    if (!API) { wa.status = "noserver"; renderWa(); return; }
     try {
-      const r = await toMp3(sound.blob);
-      if (sound === key) mp3Cache = { key, ...r };
-      return r;
+      const st = await api(`/api/session/${SID}`, {}, 15000);
+      wa.online = true;
+      wa.failCount = 0;
+      Object.assign(wa, { status: st.status, qr: st.qr, code: st.code, me: st.me, error: st.error });
     } catch (e) {
-      console.error(e);
-      return null;
+      wa.online = false;
+      wa.failCount = (wa.failCount || 0) + 1;
+      wa.status = "offline";
     }
+    renderWa();
+    const fast = ["connecting", "qr", "code", "reconnecting"].includes(wa.status);
+    schedulePoll(wa.status === "offline" ? 4000 : fast ? 2000 : wa.status === "open" ? 15000 : 6000);
   }
 
-  /* ---------------- EDITOR STIKER ---------------- */
-  const editor = $("#editorCanvas");
-  const ectx = editor.getContext("2d");
-  const finalImg = $("#finalPreview");
-  const state = { img: null, shape: "circle", zoom: 1, ox: 0, oy: 0, text: "", pos: "top", color: "#ffffff", border: true };
-  let stickerBlob = null, stickerExt = "webp", blobTimer, rafPending = false;
-
-  function drawSticker(ctx, st) {
-    ctx.clearRect(0, 0, S, S);
-    const pad = st.border ? 22 : 4;
-    const box = S - pad * 2;
-    ctx.save();
-    shapePath(ctx, st.shape, pad);
-    ctx.clip();
-    if (st.img) {
-      const iw = st.img.naturalWidth || st.img.width, ih = st.img.naturalHeight || st.img.height;
-      const sc = Math.max(box / iw, box / ih) * st.zoom;
-      const dw = iw * sc, dh = ih * sc;
-      const mx = Math.max(0, (dw - box) / 2), my = Math.max(0, (dh - box) / 2);
-      st.ox = Math.max(-mx, Math.min(mx, st.ox));
-      st.oy = Math.max(-my, Math.min(my, st.oy));
-      ctx.drawImage(st.img, S / 2 - dw / 2 + st.ox, S / 2 - dh / 2 + st.oy, dw, dh);
+  async function startLink(method) {
+    if (wa.busy) return;
+    let phone = "";
+    if (method === "code") {
+      phone = ($("#phoneInput")?.value || "").replace(/\D/g, "");
+      if (phone.startsWith("0")) phone = "62" + phone.slice(1);
+      if (phone.length < 10) { toast("Masukin nomor WA yang bener, contoh 6281234567890"); return; }
+      wa.phone = phone;
+      store.set("balbul_phone", phone);
     }
-    ctx.restore();
-    if (st.border) {
-      ctx.save();
-      shapePath(ctx, st.shape, pad);
-      ctx.shadowColor = "rgba(0,0,0,0.35)";
-      ctx.shadowBlur = 10;
-      ctx.lineWidth = pad * 2 - 6;
-      ctx.strokeStyle = "#ffffff";
-      ctx.stroke();
-      ctx.restore();
+    wa.busy = true;
+    wa.status = "connecting";
+    wa.lastKey = "";
+    renderWa();
+    try {
+      const st = await api(`/api/session/${SID}/start`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ method, phone }) });
+      Object.assign(wa, { status: st.status, qr: st.qr, code: st.code, me: st.me, error: st.error });
+    } catch (e) {
+      wa.status = "error";
+      wa.error = e.message;
     }
-    drawStickerText(ctx, st.text, st.pos, st.color);
+    wa.busy = false;
+    renderWa();
+    schedulePoll(1500);
   }
 
-  function render() {
-    if (rafPending) return;
-    rafPending = true;
-    setTimeout(() => {
-      rafPending = false;
-      drawSticker(ectx, state);
-      finalImg.src = editor.toDataURL("image/png");
-      clearTimeout(blobTimer);
-      blobTimer = setTimeout(makeStickerBlob, 250);
-    }, 16);
+  async function logout() {
+    if (!confirmBox()) return;
+    try { await api(`/api/session/${SID}/logout`, { method: "POST" }); } catch { /* abaikan */ }
+    wa.status = "idle";
+    wa.lastKey = "";
+    renderWa();
+    toast("WhatsApp diputus dari studio");
   }
-  function makeStickerBlob() {
-    editor.toBlob((b) => {
-      if (!b) return;
-      stickerBlob = b;
-      stickerExt = b.type === "image/webp" ? "webp" : "png";
-    }, "image/webp", 0.92);
+  function confirmBox() { return window.confirm("Putuskan WhatsApp dari balBul Studio?"); }
+
+  function stepsHtml(method) {
+    return method === "code"
+      ? `<ol class="steps">
+          <li>Buka <b>WhatsApp</b> di HP nomor itu</li>
+          <li>Tap <b>⋮ / Setelan</b> → <b>Perangkat tertaut</b> → <b>Tautkan perangkat</b></li>
+          <li>Pilih <b>Tautkan dengan nomor telepon saja</b></li>
+          <li>Masukin kode di atas</li></ol>`
+      : `<ol class="steps">
+          <li>Buka <b>WhatsApp</b> di HP</li>
+          <li>Tap <b>⋮ / Setelan</b> → <b>Perangkat tertaut</b> → <b>Tautkan perangkat</b></li>
+          <li>Arahkan kamera ke QR ini</li></ol>
+          <p class="t-sub">Kalau kamu buka web ini di HP yang sama, pakai tab <b>Pakai Kode</b> aja.</p>`;
   }
 
-  // drag buat geser foto
-  let drag = null;
-  editor.addEventListener("pointerdown", (e) => {
-    drag = { x: e.clientX, y: e.clientY, ox: state.ox, oy: state.oy };
-    editor.setPointerCapture(e.pointerId);
-  });
-  editor.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    const k = S / editor.clientWidth;
-    state.ox = drag.ox + (e.clientX - drag.x) * k;
-    state.oy = drag.oy + (e.clientY - drag.y) * k;
-    render();
-  });
-  ["pointerup", "pointercancel"].forEach((ev) => editor.addEventListener(ev, () => (drag = null)));
+  function renderWa() {
+    const s = wa.status;
+    const key = [s, wa.qr, wa.code, wa.me?.number, wa.error, wa.linkTab, wa.failCount > 3].join("|");
+    updateTop();
+    updateSend();
+    if (key === wa.lastKey) return;
+    wa.lastKey = key;
+    const body = $("#waBody");
+    $("#waCard").classList.toggle("on", s === "open");
+    let h = "";
+    if (s === "noserver") {
+      h = `<p class="wa-title">Server belum dipasang</p>
+        <p class="wa-text">Studio butuh server balBul buat nautin WhatsApp &amp; ngirim stiker. Isi alamat server dulu.</p>
+        <button class="btn btn-primary" data-act="server">Atur Server</button>`;
+    } else if (s === "boot" || (s === "offline" && !(wa.failCount > 3))) {
+      h = `<p class="wa-title"><span class="spin"></span>Menghubungkan ke server…</p>
+        <p class="wa-text">Kalau server gratisannya lagi tidur, bangunnya bisa ±1 menit. Tunggu ya.</p>`;
+    } else if (s === "offline") {
+      h = `<p class="wa-title">Server belum nyaut</p>
+        <p class="wa-text">Lagi dicoba terus otomatis. Kalau lama banget, cek alamat server.</p>
+        <button class="btn btn-outline" data-act="server">Pengaturan Server</button>`;
+    } else if (s === "open") {
+      h = `<p class="wa-title">WhatsApp Tertaut (${esc(wa.me?.number || "")}) • Siap Kirim Otomatis</p>
+        <p class="wa-text">Stiker bersuara akan langsung masuk ke obrolan <b>Pesan ke Diri Sendiri (Anda)</b>.</p>
+        <button class="btn btn-outline" data-act="logout"><svg viewBox="0 0 24 24"><use href="#i-gear" /></svg> Putuskan WA</button>`;
+    } else if (s === "connecting" || s === "reconnecting") {
+      h = `<p class="wa-title"><span class="spin"></span>${s === "reconnecting" ? "Menyambung ulang WhatsApp…" : "Menyiapkan tautan…"}</p>
+        <p class="wa-text">Bentar ya, beberapa detik.</p>`;
+    } else if (s === "qr") {
+      h = `<p class="wa-title">Scan QR pakai WhatsApp</p>
+        <div class="qr-wrap">${wa.qr ? `<img class="qr-img" src="${esc(wa.qr)}" alt="QR WhatsApp" />` : `<span class="spin"></span>`}</div>
+        ${stepsHtml("qr")}
+        <div class="row" style="margin-top:12px"><button class="btn btn-ghost" data-act="cancel">Batal</button></div>`;
+    } else if (s === "code") {
+      h = `<p class="wa-title">Masukin kode ini di WhatsApp</p>
+        <div class="code-big">${esc(wa.code || "…")}</div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn btn-primary" data-act="copy">Salin Kode</button>
+          <button class="btn btn-ghost" data-act="cancel">Batal</button></div>
+        ${stepsHtml("code")}`;
+    } else {
+      const note = s === "expired" ? `<p class="err">QR / kode udah kadaluarsa. Minta lagi ya.</p>`
+        : s === "loggedout" ? `<p class="err">WhatsApp diputus dari HP. Tautkan ulang kalau mau lanjut.</p>`
+        : s === "error" ? `<p class="err">${esc(wa.error || "Ada error")}</p>` : "";
+      const isCode = wa.linkTab === "code";
+      h = `<p class="wa-title">Tautkan WhatsApp Kamu</p>
+        <p class="wa-text">Sambungin WhatsApp (nomor cadangan) biar stiker bersuara bisa dikirim otomatis ke chat kamu.</p>
+        <div class="tabs2">
+          <button class="tab2 ${isCode ? "" : "active"}" data-tab="qr"><svg viewBox="0 0 24 24"><use href="#i-qr" /></svg> Scan QR</button>
+          <button class="tab2 ${isCode ? "active" : ""}" data-tab="code"><svg viewBox="0 0 24 24"><use href="#i-key" /></svg> Pakai Kode</button>
+        </div>
+        ${isCode
+          ? `<div class="phone-row"><input type="tel" id="phoneInput" inputmode="numeric" placeholder="62812xxxxxxx" value="${esc(wa.phone)}" />
+             <button class="btn btn-primary" data-act="code">Minta Kode</button></div>
+             <p class="t-sub" style="margin-top:8px">Pakai kode 62 di depan, tanpa + atau spasi.</p>`
+          : `<button class="btn btn-primary" data-act="qr"><svg viewBox="0 0 24 24"><use href="#i-qr" /></svg> Tampilkan QR</button>`}
+        ${note}`;
+    }
+    body.innerHTML = h;
+  }
 
-  $$(".seg-btn").forEach((b) =>
-    b.addEventListener("click", () => {
-      $$(".seg-btn").forEach((x) => x.classList.toggle("active", x === b));
-      state.shape = b.dataset.shape;
-      render();
-    })
-  );
-  $("#zoom").addEventListener("input", (e) => { state.zoom = +e.target.value; render(); });
-  $("#stickerText").addEventListener("input", (e) => { state.text = e.target.value; render(); });
-  $("#textPos").addEventListener("change", (e) => { state.pos = e.target.value; render(); });
-  $("#textColor").addEventListener("input", (e) => { state.color = e.target.value; render(); });
-  $("#borderToggle").addEventListener("change", (e) => { state.border = e.target.checked; render(); });
-
-  /* ---------------- UPLOAD FOTO ---------------- */
-  const fileInput = $("#fileInput"), dz = $("#dropzone");
-  async function useImageFile(file) {
-    if (!file) return;
-    if (!/image\/(jpeg|png|webp)/.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) {
-      toast("Format harus JPG, PNG, atau WebP ya");
+  $("#waBody").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-act],[data-tab]");
+    if (!t) return;
+    if (t.dataset.tab) {
+      wa.linkTab = t.dataset.tab;
+      store.set("balbul_tab", wa.linkTab);
+      renderWa();
       return;
     }
-    const url = URL.createObjectURL(file);
-    try {
-      const img = await loadImage(url);
-      setImage(img, url);
-      toast("Foto siap! ✨");
-    } catch {
-      toast("Foto gagal dibaca, coba foto lain");
+    const act = t.dataset.act;
+    if (act === "qr") startLink("qr");
+    else if (act === "code") startLink("code");
+    else if (act === "cancel") logoutQuiet();
+    else if (act === "logout") logout();
+    else if (act === "server") openServer();
+    else if (act === "copy") {
+      navigator.clipboard?.writeText((wa.code || "").replace(/-/g, "")).then(() => toast("Kode disalin ✅"), () => toast("Salin manual ya"));
     }
+  });
+  $("#waBody").addEventListener("keydown", (e) => { if (e.target.id === "phoneInput" && e.key === "Enter") startLink("code"); });
+  async function logoutQuiet() {
+    try { await api(`/api/session/${SID}/logout`, { method: "POST" }); } catch { /* abaikan */ }
+    wa.status = "idle";
+    renderWa();
   }
-  function setImage(img, previewSrc) {
-    state.img = img;
-    state.ox = state.oy = 0;
-    state.zoom = 1;
-    $("#zoom").value = 1;
-    const p = $("#uploadPreview");
-    p.src = previewSrc;
+
+  function updateTop() {
+    const on = wa.status === "open";
+    const chip = $("#connChip");
+    chip.classList.toggle("on", wa.online);
+    chip.querySelector("span").textContent = wa.online ? "Server online" : "Offline";
+    const line = $("#statusLine");
+    line.classList.toggle("on", on);
+    line.querySelector("span").textContent = on ? "WhatsApp Kamu Tertaut" : "WhatsApp belum tertaut";
+  }
+
+  /* ---------------- media ---------------- */
+  const st = { media: null, kind: null, url: null, duration: 0, start: 0, audio: null, audioUrl: null, shape: "full", border: true, mute: false };
+
+  function kindOf(file) {
+    const n = file.name.toLowerCase();
+    if (file.type === "image/gif" || n.endsWith(".gif")) return "gif";
+    if (file.type.startsWith("image/") || /\.(jpe?g|png|webp)$/.test(n)) return "image";
+    if (file.type.startsWith("video/") || /\.(mp4|mov|webm|m4v)$/.test(n)) return "video";
+    return null;
+  }
+
+  function setMedia(file) {
+    if (!file) return;
+    const kind = kindOf(file);
+    if (!kind) { toast("Format nggak didukung. Pakai MP4, GIF, JPG, PNG, atau WebP"); return; }
+    if (file.size > MAX_MB * 1048576) { toast(`File maksimal ${MAX_MB} MB ya`); return; }
+    if (st.url) URL.revokeObjectURL(st.url);
+    Object.assign(st, { media: file, kind, url: URL.createObjectURL(file), duration: 0, start: 0 });
+    $("#mediaEmpty").hidden = true;
+    $("#mediaFile").hidden = false;
+    $("#mediaDrop").classList.add("has");
+    $("#mediaName").textContent = file.name;
+    const label = { video: "Video", gif: "GIF", image: "Gambar" }[kind];
+    $("#mediaSub").textContent = `${label} · ${fmtSize(file.size)}`;
+    $("#mediaThumb").innerHTML = kind === "video" ? `<video src="${st.url}#t=0.5" muted playsinline preload="metadata"></video>` : `<img src="${st.url}" alt="" />`;
+    $("#trimBox").hidden = true;
+    if (kind === "video") {
+      const v = document.createElement("video");
+      v.preload = "metadata";
+      v.src = st.url;
+      v.onloadedmetadata = () => {
+        st.duration = v.duration || 0;
+        $("#mediaSub").textContent = `Video · ${st.duration.toFixed(1)} dtk · ${fmtSize(file.size)}`;
+        if (st.duration > MAX_SEC + 0.2) {
+          const r = $("#trimStart");
+          r.max = (st.duration - MAX_SEC).toFixed(1);
+          r.value = 0;
+          $("#trimBox").hidden = false;
+          updateTrim();
+        }
+      };
+    }
+    renderPreview();
+    updateSend();
+  }
+  function clearMedia(e) {
+    e?.preventDefault();
+    e?.stopPropagation();
+    if (st.url) URL.revokeObjectURL(st.url);
+    Object.assign(st, { media: null, kind: null, url: null, duration: 0, start: 0 });
+    $("#mediaInput").value = "";
+    $("#mediaEmpty").hidden = false;
+    $("#mediaFile").hidden = true;
+    $("#mediaDrop").classList.remove("has");
+    $("#trimBox").hidden = true;
+    renderPreview();
+    updateSend();
+  }
+  function updateTrim() {
+    st.start = Number($("#trimStart").value) || 0;
+    const end = Math.min(st.duration, st.start + MAX_SEC);
+    $("#trimLabel").textContent = `${st.start.toFixed(1)} – ${end.toFixed(1)} dtk`;
+    const v = $("#pvMedia video");
+    if (v) v.currentTime = st.start;
+  }
+
+  $("#mediaInput").addEventListener("change", (e) => setMedia(e.target.files[0]));
+  $("#mediaClear").addEventListener("click", clearMedia);
+  $("#trimStart").addEventListener("input", updateTrim);
+  const drop = $("#mediaDrop");
+  ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("drag"); }));
+  ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("drag"); }));
+  drop.addEventListener("drop", (e) => setMedia(e.dataTransfer.files[0]));
+
+  /* ---------------- audio ---------------- */
+  function setAudio(file, label) {
+    if (!file) return;
+    if (file.size > MAX_MB * 1048576) { toast(`Audio maksimal ${MAX_MB} MB`); return; }
+    if (st.audioUrl) URL.revokeObjectURL(st.audioUrl);
+    st.audio = file;
+    st.audioUrl = URL.createObjectURL(file);
+    const p = $("#audioPlayer");
+    p.src = st.audioUrl;
     p.hidden = false;
-    $("#dzEmpty").hidden = true;
-    $("#btnChangePhoto").hidden = false;
-    render();
+    $("#audioTitle").textContent = label || file.name;
+    $("#audioSub").textContent = `${fmtSize(file.size)} · dipotong otomatis maks ${MAX_SEC} dtk`;
+    p.onloadedmetadata = () => {
+      if (isFinite(p.duration)) $("#audioSub").textContent = `${p.duration.toFixed(1)} dtk · ${fmtSize(file.size)}${p.duration > MAX_SEC ? ` · dipotong jadi ${MAX_SEC} dtk` : ""}`;
+    };
+    $("#audioClear").hidden = false;
+    $("#audioBox").classList.add("has");
+    renderPreview();
   }
-  fileInput.addEventListener("change", () => useImageFile(fileInput.files[0]));
-  $("#btnChangePhoto").addEventListener("click", () => fileInput.click());
-  ["dragenter", "dragover"].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add("drag"); }));
-  ["dragleave", "drop"].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove("drag"); }));
-  dz.addEventListener("drop", (e) => useImageFile(e.dataTransfer.files[0]));
-
-  function balbulPhoto(mood = "happy", bg = ["#22d3ee", "#3b82f6"]) {
-    const c = document.createElement("canvas");
-    c.width = c.height = 800;
-    const x = c.getContext("2d");
-    const g = x.createLinearGradient(0, 0, 800, 800);
-    g.addColorStop(0, bg[0]);
-    g.addColorStop(1, bg[1]);
-    x.fillStyle = g;
-    x.fillRect(0, 0, 800, 800);
-    x.fillStyle = "rgba(255,255,255,0.12)";
-    for (let i = 0; i < 18; i++) x.fillRect((i * 137) % 800, (i * 251) % 800, 18, 18);
-    drawBalbul(x, 160, 150, 30, mood, "open");
-    return c.toDataURL("image/png");
+  function clearAudio() {
+    if (st.audioUrl) URL.revokeObjectURL(st.audioUrl);
+    st.audio = null;
+    st.audioUrl = null;
+    $("#audioInput").value = "";
+    const p = $("#audioPlayer");
+    p.pause();
+    p.removeAttribute("src");
+    p.hidden = true;
+    $("#audioTitle").textContent = "Klik untuk menambahkan file audio";
+    $("#audioSub").textContent = "Format didukung: MP3, OGG, WAV, M4A, AAC, WebM";
+    $("#audioClear").hidden = true;
+    $("#audioBox").classList.remove("has");
+    renderPreview();
   }
-  $("#btnSamplePhoto").addEventListener("click", async () => {
-    const src = balbulPhoto();
-    setImage(await loadImage(src), src);
-    toast("Pakai foto Balbul 🤖");
-  });
-
-  /* ---------------- TAB SUARA ---------------- */
-  $$(".tab").forEach((t) =>
-    t.addEventListener("click", () => {
-      $$(".tab").forEach((x) => x.classList.toggle("active", x === t));
-      $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.dataset.panel === t.dataset.tab));
-    })
-  );
-
-  // bawaan
-  const chips = $("#builtinChips");
-  BUILTIN.forEach((b, i) => {
-    const el = document.createElement("button");
-    el.type = "button";
-    el.className = "chip" + (i === 0 ? " active" : "");
-    el.textContent = b.label;
-    el.addEventListener("click", () => {
-      $$(".chip").forEach((c) => c.classList.toggle("active", c === el));
-      setSound({ kind: "builtin", id: b.id });
-      playBuiltin(b.id);
-    });
-    chips.appendChild(el);
-  });
-
-  // TTS
-  $("#btnTts").addEventListener("click", () => {
-    const text = $("#ttsText").value.trim();
-    if (!text) { toast("Ketik teksnya dulu ya ✍️"); return; }
-    $$(".chip").forEach((c) => c.classList.remove("active"));
-    setSound({ kind: "tts", text, style: $("#ttsStyle").value });
-    playSound();
-  });
-
-  // upload audio
   $("#audioInput").addEventListener("change", (e) => {
     const f = e.target.files[0];
-    if (!f) return;
-    if (!/audio/.test(f.type) && !/\.(mp3|wav|m4a|ogg)$/i.test(f.name)) { toast("Pilih file MP3 / WAV ya"); return; }
-    $("#audioName").textContent = `✅ ${f.name} (${(f.size / 1024).toFixed(0)} KB)`;
-    $$(".chip").forEach((c) => c.classList.remove("active"));
-    setSound({ kind: "upload", blob: f, name: f.name });
-    playSound();
+    if (f && !(f.type.startsWith("audio/") || /\.(mp3|ogg|wav|m4a|aac|webm|opus)$/i.test(f.name))) { toast("Pilih file audio ya"); return; }
+    setAudio(f);
   });
+  $("#audioClear").addEventListener("click", clearAudio);
 
-  // rekam
-  const recBtn = $("#btnRecord"), recTime = $("#recTime"), recStatus = $("#recStatus");
-  const wave = $("#recWave"), wctx = wave.getContext("2d");
-  let rec = null, recStream = null, recChunks = [], recStart = 0, recTick = null, analyser = null, waveRaf = null;
-  const MAX_REC = 10;
-
-  function drawWaveIdle() {
-    wctx.clearRect(0, 0, wave.width, wave.height);
-    wctx.fillStyle = "rgba(34,211,238,0.35)";
-    for (let i = 0; i < 60; i++) wctx.fillRect(i * 10 + 2, 28, 6, 4);
-  }
-  drawWaveIdle();
-  function drawWave() {
-    if (!analyser) return;
-    const data = new Uint8Array(analyser.frequencyBinCount);
-    analyser.getByteTimeDomainData(data);
-    wctx.clearRect(0, 0, wave.width, wave.height);
-    wctx.fillStyle = "#22d3ee";
-    const step = Math.floor(data.length / 60);
-    for (let i = 0; i < 60; i++) {
-      const v = Math.abs(data[i * step] - 128) / 128;
-      const h = Math.max(4, v * 56 * 1.8);
-      wctx.fillRect(i * 10 + 2, 30 - h / 2, 6, h);
-    }
-    waveRaf = requestAnimationFrame(drawWave);
-  }
-  function fmt(s) { return "00:" + String(Math.floor(s)).padStart(2, "0"); }
-
-  async function startRec() {
-    if (!navigator.mediaDevices || !window.MediaRecorder) {
-      toast("Browser ini belum dukung rekam suara 😢");
-      return;
-    }
-    try {
-      recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    } catch {
-      toast("Izin mic ditolak. Aktifkan mic di pengaturan browser ya 🎙️", 3500);
-      return;
-    }
-    const types = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"];
-    const mimeType = types.find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
-    rec = new MediaRecorder(recStream, mimeType ? { mimeType } : undefined);
-    recChunks = [];
-    rec.ondataavailable = (e) => e.data.size && recChunks.push(e.data);
+  // rekam mic
+  let rec = null, recTimer = null, recStart = 0;
+  $("#recBtn").addEventListener("click", async () => {
+    if (rec && rec.state === "recording") { rec.stop(); return; }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { toast("Browser ini belum bisa rekam suara"); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { toast("Izin mic ditolak 🎙️"); return; }
+    const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported?.(t));
+    rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    const chunks = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onstop = () => {
-      const blob = new Blob(recChunks, { type: rec.mimeType || "audio/webm" });
-      recStream.getTracks().forEach((t) => t.stop());
-      cancelAnimationFrame(waveRaf);
-      analyser = null;
-      drawWaveIdle();
-      recBtn.classList.remove("recording");
-      clearInterval(recTick);
-      if (blob.size < 500) { recStatus.textContent = "Rekaman kosong, coba lagi"; return; }
-      recStatus.textContent = "✅ Rekaman siap! Tap lagi buat rekam ulang";
-      $$(".chip").forEach((c) => c.classList.remove("active"));
-      setSound({ kind: "record", blob });
-      toast("Rekaman disimpan 🎉");
+      stream.getTracks().forEach((t) => t.stop());
+      clearInterval(recTimer);
+      $("#recBtn").classList.remove("recording");
+      $("#recLabel").textContent = "Rekam";
+      const mime = rec.mimeType || "audio/webm";
+      const blob = new Blob(chunks, { type: mime });
+      if (blob.size < 800) { toast("Rekaman kosong, coba lagi"); return; }
+      const ext = mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm";
+      setAudio(new File([blob], `rekaman-balbul.${ext}`, { type: mime }), "🎙️ Rekaman kamu");
     };
-    try {
-      const ac = getAC();
-      const src = ac.createMediaStreamSource(recStream);
-      analyser = ac.createAnalyser();
-      analyser.fftSize = 1024;
-      src.connect(analyser);
-      drawWave();
-    } catch { /* visual opsional */ }
     rec.start();
-    recStart = performance.now();
-    recBtn.classList.add("recording");
-    recStatus.textContent = "Lagi ngerekam... tap buat stop";
-    recTick = setInterval(() => {
-      const s = (performance.now() - recStart) / 1000;
-      recTime.textContent = `${fmt(Math.min(s, MAX_REC))} / 00:10`;
-      if (s >= MAX_REC) stopRec();
-    }, 100);
-  }
-  function stopRec() { if (rec && rec.state === "recording") rec.stop(); }
-  recBtn.addEventListener("click", () => (rec && rec.state === "recording" ? stopRec() : startRec()));
-
-  $("#btnPlaySound").addEventListener("click", playSound);
-
-  /* ---------------- PREVIEW (tap = goyang + bunyi) ---------------- */
-  finalImg.addEventListener("click", () => { wiggle(finalImg); playSound(); });
-
-  /* ---------------- DOWNLOAD & SHARE ---------------- */
-  function getStickerBlob() {
-    return new Promise((res) => {
-      if (stickerBlob) return res(stickerBlob);
-      editor.toBlob((b) => { stickerBlob = b; stickerExt = b.type === "image/webp" ? "webp" : "png"; res(b); }, "image/webp", 0.92);
-    });
-  }
-  $("#btnDlSticker").addEventListener("click", async () => {
-    const b = await getStickerBlob();
-    downloadBlob(b, `balbul-stiker.${stickerExt}`);
-    toast(stickerExt === "webp" ? "Stiker WebP ke-download ✅" : "Browser ini belum bisa WebP, jadi PNG ✅", 3000);
+    recStart = Date.now();
+    $("#recBtn").classList.add("recording");
+    recTimer = setInterval(() => {
+      const s = (Date.now() - recStart) / 1000;
+      $("#recLabel").textContent = `Stop (${Math.floor(s)}/${MAX_SEC})`;
+      if (s >= MAX_SEC) rec.stop();
+    }, 200);
   });
-  $("#btnDlAudio").addEventListener("click", async () => {
-    if (!sound.blob) return;
-    toast("Lagi convert ke MP3... ⏳");
-    const r = (mp3Cache && mp3Cache.key === sound && mp3Cache) || (await prepareMp3());
-    if (!r) { toast("Gagal convert suara 😢"); return; }
-    downloadBlob(r.blob, `balbul-suara.${r.ext}`);
-    toast(r.ext === "mp3" ? "Suara MP3 ke-download ✅" : "Suara ke-download (WAV) ✅");
-  });
-  $("#btnWa").addEventListener("click", async () => {
-    const shareText = `Cek stiker bersuara aku! Bikin sendiri di Balbul Sound Sticker Studio 👉 ${location.href}`;
-    const sb = await getStickerBlob();
-    const files = [new File([sb], `balbul-stiker.${stickerExt}`, { type: sb.type })];
-    if (sound.blob && mp3Cache && mp3Cache.key === sound) {
-      files.push(new File([mp3Cache.blob], `balbul-suara.${mp3Cache.ext}`, { type: mp3Cache.blob.type }));
-    }
-    if (navigator.canShare) {
-      for (const set of [files, files.slice(0, 1)]) {
-        try {
-          if (navigator.canShare({ files: set })) {
-            await navigator.share({ files: set, text: shareText });
-            return;
-          }
-        } catch (e) {
-          if (e.name === "AbortError") return;
-        }
+
+  /* ---------------- bentuk & opsi ---------------- */
+  $$(".shape").forEach((b) => b.addEventListener("click", () => {
+    $$(".shape").forEach((x) => x.classList.toggle("active", x === b));
+    st.shape = b.dataset.shape;
+    $("#borderRow").hidden = st.shape === "full";
+    renderPreview();
+  }));
+  $("#borderToggle").addEventListener("change", (e) => { st.border = e.target.checked; renderPreview(); });
+  $("#muteToggle").addEventListener("change", (e) => { st.mute = e.target.checked; renderPreview(); });
+  const packIn = $("#packName"), authorIn = $("#authorName");
+  packIn.value = store.get("balbul_pack", "");
+  authorIn.value = store.get("balbul_author", "");
+  function updateNames() {
+    $("#pvPack").textContent = packIn.value.trim() || "balBul Sticker";
+    $("#pvAuthor").textContent = authorIn.value.trim() || "by balBul";
+    store.set("balbul_pack", packIn.value);
+    store.set("balbul_author", authorIn.value);
+  }
+  packIn.addEventListener("input", updateNames);
+  authorIn.addEventListener("input", updateNames);
+  updateNames();
+
+  /* ---------------- pratinjau ---------------- */
+  const hasSound = () => !!st.audio || (st.kind === "video" && !st.mute);
+
+  function renderPreview() {
+    const has = !!st.media;
+    $("#pvEmpty").hidden = has;
+    $("#pvSticker").hidden = !has;
+    $("#pvBox").classList.toggle("has", has);
+    $("#pvHint").hidden = !(has && hasSound());
+    const snd = has && hasSound();
+    $("#soundPill").textContent = snd ? "Dengan Suara" : "Tanpa Suara";
+    $("#soundPill").classList.toggle("on", snd);
+    $("#pvSoundIcon").hidden = !snd;
+    if (!has) { $("#pvMedia").innerHTML = ""; return; }
+
+    const m = $("#pvMedia");
+    if (m.dataset.src !== st.url) {
+      m.dataset.src = st.url;
+      m.innerHTML = st.kind === "video"
+        ? `<video src="${st.url}" muted loop playsinline autoplay preload="auto"></video>`
+        : `<img src="${st.url}" alt="Pratinjau stiker" />`;
+      const v = m.querySelector("video");
+      if (v) {
+        v.addEventListener("loadedmetadata", () => { v.currentTime = st.start; v.play().catch(() => {}); });
+        v.addEventListener("timeupdate", () => { if (v.currentTime > st.start + MAX_SEC || v.currentTime < st.start - 0.3) v.currentTime = st.start; });
       }
     }
-    // fallback: download file + buka WA
-    downloadBlob(sb, `balbul-stiker.${stickerExt}`);
-    if (files[1]) setTimeout(() => downloadBlob(files[1], files[1].name), 400);
-    toast("File ke-download. Lampirin di chat WA ya 📎", 3500);
-    setTimeout(() => window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, "_blank"), 700);
+    m.className = `pv-media ${st.shape === "full" ? "full" : ""}`;
+    const mask = st.shape === "full" ? "none" : `url(assets/shape-${st.shape}.png)`;
+    m.style.webkitMaskImage = mask;
+    m.style.maskImage = mask;
+    const b = $("#pvBorder");
+    if (st.shape !== "full" && st.border) { b.src = `assets/border-${st.shape}.png`; b.hidden = false; }
+    else b.hidden = true;
+  }
+
+  $("#pvSticker").addEventListener("click", () => {
+    wiggle($("#pvSticker"));
+    if (!hasSound()) { toast("Stiker ini tanpa suara"); return; }
+    if (st.audio) {
+      const p = $("#audioPlayer");
+      p.currentTime = 0;
+      p.play().catch(() => {});
+    } else {
+      const v = $("#pvMedia video");
+      if (v) { v.muted = false; v.currentTime = st.start; v.play().catch(() => {}); setTimeout(() => { v.muted = true; }, MAX_SEC * 1000); }
+    }
   });
 
-  /* ---------------- GALERI + HERO ---------------- */
-  function exampleSticker(canvas, b) {
-    const ctx = canvas.getContext("2d");
-    ctx.clearRect(0, 0, S, S);
+  /* ---------------- kirim ---------------- */
+  let sending = false;
+  function updateSend() {
+    const btn = $("#sendBtn"), lbl = $("#sendLabel");
+    if (sending) return;
+    if (wa.status !== "open") { btn.disabled = true; lbl.textContent = "Tautkan WhatsApp dulu"; }
+    else if (!st.media) { btn.disabled = true; lbl.textContent = "Pilih media dulu"; }
+    else { btn.disabled = false; lbl.textContent = "Buat & Kirim ke WhatsApp"; }
+  }
+
+  $("#sendBtn").addEventListener("click", async () => {
+    if (sending || wa.status !== "open" || !st.media) return;
+    sending = true;
+    const btn = $("#sendBtn");
+    btn.disabled = true;
+    btn.classList.add("busy");
+    $("#sendLabel").textContent = "Mengunggah & memproses…";
+    $("#progress").hidden = false;
+    const fd = new FormData();
+    fd.append("media", st.media, st.media.name);
+    if (st.audio) fd.append("audio", st.audio, st.audio.name);
+    fd.append("shape", st.shape);
+    fd.append("border", st.border ? "1" : "0");
+    fd.append("mute", st.mute ? "1" : "0");
+    fd.append("start", String(st.start || 0));
+    fd.append("pack", packIn.value.trim() || "balBul Sticker");
+    fd.append("author", authorIn.value.trim() || "by balBul");
+    const item = { name: st.media.name, at: Date.now(), shape: st.shape, ok: false, size: 0, duration: 0, hasAudio: hasSound() };
+    try {
+      const r = await api(`/api/session/${SID}/sticker`, { method: "POST", body: fd }, 240000);
+      const blob = new Blob([Uint8Array.from(atob(r.webp), (c) => c.charCodeAt(0))], { type: "image/webp" });
+      Object.assign(item, { ok: true, size: r.size, duration: r.duration, hasAudio: r.hasAudio, url: URL.createObjectURL(blob) });
+      item.thumb = await thumbOf(item.url);
+      toast("Terkirim! Cek chat Pesan ke Diri Sendiri di WhatsApp 🎉", 4000);
+      mascotSay("Stikernya udah terkirim! 🚀");
+    } catch (e) {
+      item.error = e.message;
+      toast(`Gagal: ${e.message}`, 4500);
+      if (e.status === 409) poll();
+    } finally {
+      addHistory(item);
+      sending = false;
+      btn.classList.remove("busy");
+      $("#progress").hidden = true;
+      updateSend();
+    }
+  });
+
+  function thumbOf(url) {
+    return new Promise((res) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = c.height = 104;
+        c.getContext("2d").drawImage(img, 0, 0, 104, 104);
+        try { res(c.toDataURL("image/png")); } catch { res(""); }
+      };
+      img.onerror = () => res("");
+      img.src = url;
+    });
+  }
+
+  /* ---------------- riwayat ---------------- */
+  const sessionUrls = new Map(); // at -> blob url (cuma selama tab kebuka)
+  function addHistory(item) {
+    if (item.url) sessionUrls.set(item.at, item.url);
+    const list = store.get("balbul_history", []);
+    const { url, ...save } = item;
+    list.unshift(save);
+    store.set("balbul_history", list.slice(0, 12));
+    renderHistory();
+  }
+  function renderHistory() {
+    const list = store.get("balbul_history", []);
+    $("#histCount").textContent = `${list.length} terbaru`;
+    const ul = $("#histList");
+    if (!list.length) { ul.innerHTML = `<li class="hist-empty">Belum ada stiker. Yuk bikin yang pertama!</li>`; return; }
+    ul.innerHTML = list.map((it) => {
+      const d = new Date(it.at);
+      const when = d.toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+      const url = sessionUrls.get(it.at);
+      const thumb = it.thumb ? `style="background-image:url('${it.thumb}')"` : "";
+      const meta = it.ok ? `${when} • ${fmtSize(it.size)} • ${it.duration ? `${it.duration} dtk` : "gambar"} • ${esc(it.shape)}${it.hasAudio ? " • 🔊" : ""}`
+        : `${when} • ${esc(it.error || "gagal")}`;
+      return `<li>
+        <div class="hist-thumb" ${thumb}>${it.thumb ? "" : '<svg viewBox="0 0 24 24"><use href="#i-sound" /></svg>'}</div>
+        <div class="hist-meta">
+          <p class="hist-name"><span>${esc(it.name)}</span><span class="tag ${it.ok ? "ok" : "fail"}">${it.ok ? "Terkirim" : "Gagal"}</span></p>
+          <p class="hist-sub">${meta}</p>
+        </div>
+        ${url ? `<a class="hist-dl" href="${url}" download="balbul-stiker.webp">Unduh</a>` : ""}
+      </li>`;
+    }).join("");
+  }
+
+  /* ---------------- pengaturan server ---------------- */
+  function openServer() {
+    $("#serverInput").value = API;
+    $("#serverDialog").showModal();
+  }
+  $("#serverLink").addEventListener("click", (e) => { e.preventDefault(); openServer(); });
+  $("#serverDialog").addEventListener("close", () => {
+    if ($("#serverDialog").returnValue !== "save") return;
+    const v = $("#serverInput").value.trim().replace(/\/+$/, "");
+    if (v && !/^https?:\/\//.test(v)) { toast("Alamat harus diawali https://"); return; }
+    API = v;
+    store.set("balbul_api", v);
+    wa.status = "boot";
+    wa.lastKey = "";
+    wa.failCount = 0;
+    renderWa();
+    poll();
+  });
+
+  /* ---------------- maskot balBul (pixel art) ---------------- */
+  const MAP = [
+    ".......CC.......", ".......WW.......", "....WWWWWWWW....", "...WWWWWWWWWw...",
+    "..WWNNNNNNNNWw..", "..WNNNNNNNNNNw..", "..WNNNNNNNNNNw..", "..WNNNNNNNNNNw..",
+    "..WNNNNNNNNNNw..", "..WNNNNNNNNNNw..", "...WWWWWWWWWw...", ".....BBBBBB.....",
+    "..bBBBCBBCBBBb..", "..b.BBBBBBBB.b..", "....BB....BB....", "....bb....bb....",
+  ];
+  const COL = { W: "#f8fafc", w: "#cbd5e1", N: "#0b1226", C: "#22d3ee", B: "#3b82f6", b: "#1d4ed8" };
+  const EYES = {
+    normal: [[6, 5], [6, 6], [7, 5], [7, 6], [6, 9], [6, 10], [7, 9], [7, 10]],
+    happy: [[6, 5], [6, 6], [7, 4], [7, 7], [6, 9], [6, 10], [7, 8], [7, 11]],
+    blink: [[7, 5], [7, 6], [7, 9], [7, 10]],
+  };
+  const MOUTH = { smile: [[9, 6], [9, 7], [9, 8], [9, 9]], open: [[9, 5], [9, 6], [9, 7], [9, 8], [9, 9], [9, 10]] };
+  function drawBot(ctx, cell, mood = "normal", mouth = "smile") {
+    ctx.clearRect(0, 0, 16 * cell, 16 * cell);
+    MAP.forEach((row, r) => [...row].forEach((ch, c) => {
+      if (ch === ".") return;
+      ctx.fillStyle = COL[ch];
+      ctx.fillRect(c * cell, r * cell, cell, cell);
+    }));
     ctx.save();
-    shapePath(ctx, "circle", 22);
-    ctx.clip();
-    const g = ctx.createLinearGradient(0, 0, S, S);
-    g.addColorStop(0, b.bg[0]);
-    g.addColorStop(1, b.bg[1]);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, S, S);
-    ctx.fillStyle = "rgba(255,255,255,0.15)";
-    for (let i = 0; i < 12; i++) ctx.fillRect((i * 97) % S, (i * 173) % S, 12, 12);
-    drawBalbul(ctx, 112, 140, 18, b.mood, b.mouth);
+    ctx.shadowColor = "#22d3ee";
+    ctx.shadowBlur = cell;
+    ctx.fillStyle = "#22d3ee";
+    [...EYES[mood], ...MOUTH[mouth]].forEach(([r, c]) => ctx.fillRect(c * cell, r * cell, cell, cell));
     ctx.restore();
-    ctx.save();
-    shapePath(ctx, "circle", 22);
-    ctx.shadowColor = "rgba(0,0,0,0.35)";
-    ctx.shadowBlur = 10;
-    ctx.lineWidth = 38;
-    ctx.strokeStyle = "#fff";
-    ctx.stroke();
-    ctx.restore();
-    drawStickerText(ctx, b.label, "top", "#ffffff");
   }
-  const gallery = $("#gallery");
-  BUILTIN.forEach((b) => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "g-item";
-    item.setAttribute("aria-label", `Stiker ${b.label}`);
-    const c = document.createElement("canvas");
-    c.width = c.height = S;
-    item.append(c);
-    const span = document.createElement("span");
-    span.textContent = "🔊 " + b.label;
-    item.append(span);
-    gallery.append(item);
-    item.addEventListener("click", () => { wiggle(c); playBuiltin(b.id); });
-    item._draw = () => exampleSticker(c, b);
-  });
-
-  const heroCanvas = $("#heroCanvas"), heroSticker = $("#heroSticker");
-  const heroData = { ...BUILTIN[0], label: "Halo!" };
-  const heroTap = () => { wiggle(heroCanvas); playBuiltin("halo"); };
-  heroSticker.addEventListener("click", heroTap);
-  heroSticker.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); heroTap(); } });
-
-  /* ---------------- MASKOT ---------------- */
-  const mascotC = $("#mascotCanvas"), mctx = mascotC.getContext("2d");
-  const brandCanvas = $(".brand-bot");
-  function drawMascot(mood) {
-    mctx.clearRect(0, 0, 96, 96);
-    drawBalbul(mctx, 0, 0, 6, mood, mood === "happy" ? "open" : "smile");
+  drawBot($("#logoBot").getContext("2d"), 2);
+  const mctx = $("#mascotCanvas").getContext("2d");
+  drawBot(mctx, 6);
+  setInterval(() => { drawBot(mctx, 6, "blink"); setTimeout(() => drawBot(mctx, 6), 160); }, 3800);
+  const LINES = ["Halo! Aku balBul 👋", "Upload video, aku jadiin stiker! 🎬", "Jangan lupa pakai nomor cadangan ya 📱", "Gas bikin stiker! 🚀"];
+  let li = 0, bubT;
+  function mascotSay(text) {
+    const b = $("#mascotBubble");
+    b.textContent = text;
+    b.classList.add("show");
+    clearTimeout(bubT);
+    bubT = setTimeout(() => b.classList.remove("show"), 2800);
+    drawBot(mctx, 6, "happy", "open");
+    setTimeout(() => drawBot(mctx, 6), 900);
   }
-  drawMascot("normal");
-  const bctx = brandCanvas.getContext("2d");
-  drawBalbul(bctx, 0, 0, 2, "normal");
-  setInterval(() => { drawMascot("blink"); setTimeout(() => drawMascot("normal"), 160); }, 3800);
+  $("#mascot").addEventListener("click", () => { mascotSay(LINES[li++ % LINES.length]); wiggle($("#mascotCanvas")); });
+  setTimeout(() => mascotSay(LINES[0]), 1200);
 
-  const bubble = $("#mascotBubble");
-  const LINES = ["Halo! Aku Balbul 👋", "Yuk bikin stiker! 🎨", "Tap stikernya ya 🔊", "Gas terus! 🚀", "Wkwkwk 😆"];
-  let lineIdx = 0, bubbleTimer;
-  function showBubble(text) {
-    bubble.textContent = text;
-    bubble.classList.add("show");
-    clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => bubble.classList.remove("show"), 2600);
-  }
-  $("#mascot").addEventListener("click", () => {
-    const line = LINES[lineIdx++ % LINES.length];
-    showBubble(line);
-    drawMascot("happy");
-    setTimeout(() => drawMascot("normal"), 900);
-    wiggle(mascotC);
-    stopAll();
-    robotBeep();
-    speak(line.replace(/[^\p{L}\p{N}!?. ]/gu, "").replace("Wkwkwk", "wak wak wak"), "robot");
-  });
-  setTimeout(() => showBubble(LINES[0]), 1200);
-
-  /* ---------------- INIT ---------------- */
-  async function init() {
-    try { await document.fonts.load("800 40px Poppins"); } catch { /* font fallback */ }
-    exampleSticker(heroCanvas, heroData);
-    $$(".g-item").forEach((i) => i._draw());
-    const src = balbulPhoto();
-    state.img = await loadImage(src); // default foto Balbul biar editor nggak kosong
-    render();
-    setSound({ kind: "builtin", id: "halo" });
-  }
-  init();
+  /* ---------------- mulai ---------------- */
+  renderHistory();
+  renderWa();
+  poll();
 })();
