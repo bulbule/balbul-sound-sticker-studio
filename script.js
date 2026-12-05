@@ -28,6 +28,28 @@
   if (qs.get("api")) store.set("balbul_api", qs.get("api").replace(/\/+$/, ""));
   let API = (store.get("balbul_api", "") || window.BALBUL_API_URL || "").replace(/\/+$/, "");
 
+  // Server di laptop ngumumin alamat terbarunya ke ntfy.sh, web tinggal baca.
+  const NTFY_TOPIC = "balbul-studio-bulbule-q7x2k9m4";
+  let lastDiscover = 0;
+  async function discoverApi() {
+    if (store.get("balbul_api_manual", false)) return false;
+    if (Date.now() - lastDiscover < 8000) return false;
+    lastDiscover = Date.now();
+    try {
+      const res = await fetch(`https://ntfy.sh/${NTFY_TOPIC}/json?poll=1&since=12h`, { cache: "no-store" });
+      const lines = (await res.text()).trim().split("\n").filter(Boolean);
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const msg = JSON.parse(lines[i]);
+        const url = msg.event === "message" && String(msg.message || "").trim();
+        if (url && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(url)) {
+          if (url !== API) { API = url; store.set("balbul_api", url); return true; }
+          return false;
+        }
+      }
+    } catch { /* ntfy nggak kebuka, pakai alamat lama */ }
+    return false;
+  }
+
   let SID = store.get("balbul_sid", "");
   if (!/^[A-Za-z0-9_-]{24,64}$/.test(SID)) {
     const a = new Uint8Array(24);
@@ -56,7 +78,8 @@
   function schedulePoll(ms) { clearTimeout(pollT); pollT = setTimeout(poll, ms); }
 
   async function poll() {
-    if (!API) { wa.status = "noserver"; renderWa(); return; }
+    if (!API || wa.status === "boot" || (wa.status === "offline" && wa.failCount >= 1)) await discoverApi();
+    if (!API) { wa.status = "noserver"; renderWa(); schedulePoll(10000); return; }
     try {
       const st = await api(`/api/session/${SID}`, {}, 15000);
       wa.online = true;
@@ -138,11 +161,10 @@
         <button class="btn btn-primary" data-act="server">Atur Server</button>`;
     } else if (s === "boot" || (s === "offline" && !(wa.failCount > 3))) {
       h = `<p class="wa-title"><span class="spin"></span>Menghubungkan ke server…</p>
-        <p class="wa-text">Kalau server gratisannya lagi tidur, bangunnya bisa ±1 menit. Tunggu ya.</p>`;
+        <p class="wa-text">Lagi nyari server balBul di laptop…</p>`;
     } else if (s === "offline") {
-      h = `<p class="wa-title">Server belum nyaut</p>
-        <p class="wa-text">Lagi dicoba terus otomatis. Kalau lama banget, cek alamat server.</p>
-        <button class="btn btn-outline" data-act="server">Pengaturan Server</button>`;
+      h = `<p class="wa-title">Server di laptop belum nyala</p>
+        <p class="wa-text">Di laptop, buka folder <b>balbul-server</b> di Desktop, terus klik dua kali <b>start-windows.bat</b>. Halaman ini nyambung sendiri begitu server nyala.</p>`;
     } else if (s === "open") {
       h = `<p class="wa-title">WhatsApp Tertaut (${esc(wa.me?.number || "")}) • Siap Kirim Otomatis</p>
         <p class="wa-text">Stiker bersuara akan langsung masuk ke obrolan <b>Pesan ke Diri Sendiri (Anda)</b>.</p>
@@ -545,6 +567,7 @@
     if (v && !/^https?:\/\//.test(v)) { toast("Alamat harus diawali https://"); return; }
     API = v;
     store.set("balbul_api", v);
+    store.set("balbul_api_manual", !!v); // kosongin = balik ke cari otomatis
     wa.status = "boot";
     wa.lastKey = "";
     wa.failCount = 0;

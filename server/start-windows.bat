@@ -32,21 +32,13 @@ if errorlevel 1 goto :restart
 if not exist "node_modules\@whiskeysockets\baileys" call :npminstall
 
 echo.
-echo [OK] Nyalain server di http://localhost:3000
-start "balBul server - JANGAN DITUTUP" cmd /k "node server.js"
-timeout /t 4 >nul
-
+echo [OK] Nyalain server + tunnel...
+echo      Biarin jendela ini kebuka selama studio mau dipakai.
 echo.
-echo ==========================================================
-echo  Sebentar lagi muncul alamat https://xxxx.trycloudflare.com
-echo  Kirim alamat itu ke Claude, atau buka di HP:
-echo  https://bulbule.github.io/balbul-sound-sticker-studio/?api=ALAMAT_ITU
-echo  JANGAN tutup jendela ini selama mau dipakai.
-echo ==========================================================
+set TUNNEL=1
+node server.js
 echo.
-cloudflared tunnel --url http://localhost:3000
-echo.
-echo [!] cloudflared berhenti.
+echo [!] Server berhenti.
 pause
 exit /b 0
 

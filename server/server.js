@@ -8,6 +8,7 @@ import path from 'node:path';
 import { startSession, publicState, getSession, logoutSession, touch, restoreSessions } from './lib/sessions.js';
 import { processSticker, MAX_SECONDS, SHAPES } from './lib/media.js';
 import { sendSticker } from './lib/soundSticker.js';
+import { startTunnel } from './lib/tunnel.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MAX_MB = Number(process.env.MAX_UPLOAD_MB || 15);
@@ -135,4 +136,5 @@ app.use((err, req, res, next) => { // error multer (file kegedean dll)
 app.listen(PORT, async () => {
   const n = await restoreSessions().catch(() => 0);
   console.log(`balBul Studio Sticker API jalan di port ${PORT} (${n} sesi dipulihkan)`);
+  if (process.env.TUNNEL === '1') startTunnel(PORT);
 });
